@@ -1,5 +1,5 @@
-import { PluginSettingTab, type SettingDefinitionItem, type TFile } from 'obsidian';
-import { sponsorsSettingItems } from './license/github-obsidian';
+import { PluginSettingTab, type Setting, type SettingDefinitionItem, type TFile } from 'obsidian';
+import { proNoticeKind, renderProValueCard, sponsorsSettingItems } from './license/github-obsidian';
 import { PRO_UI, isPro } from './pro';
 import { isPreambleExtension } from './preamble';
 import type SharedTexPreamblePlugin from './main';
@@ -127,6 +127,14 @@ export class SharedTexPreambleSettingTab extends PluginSettingTab {
 				desc: 'Show the definitions of a library, a sample of each, and its errors. The preview does not load the library.',
 				action: () => this.plugin.choosePreview(),
 				disabled: () => !isPro(),
+			},
+			{
+				name: 'Pro catalog value',
+				visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch',
+				render: (setting: Setting) => {
+					setting.settingEl.empty();
+					renderProValueCard(setting.settingEl, { pluginId: 'shared-tex-preamble', surface: 'settings', detail: PRO_UI.proSummary });
+				},
 			},
 			...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
 		];

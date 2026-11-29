@@ -73,6 +73,11 @@ export default class SharedTexPreamblePlugin extends Plugin {
 			name: 'Preview a macro library',
 			callback: () => this.choosePreview(),
 		});
+		this.addCommand({
+			id: 'preview-active-errors',
+			name: 'Preview errors in the active macro library',
+			callback: () => void this.previewActiveErrors(),
+		});
 
 		this.app.workspace.onLayoutReady(() => {
 			void this.reload('startup');
@@ -115,8 +120,8 @@ export default class SharedTexPreamblePlugin extends Plugin {
 		return `Last load: ${r.loaded.length} definition${r.loaded.length === 1 ? '' : 's'} from "${r.path}", ${r.errors.length} error${r.errors.length === 1 ? '' : 's'}.`;
 	}
 
-	needsPro(feature: string): void {
-		proNotice(`${feature} is a pro feature.`);
+	needsPro(feature: string, surface = 'libraries'): void {
+		proNotice(`${feature} is a pro feature.`, surface);
 	}
 
 	/** Loads the active file into the engine and draws open Reading views again. Startup shows a notice only for a problem. */
@@ -260,10 +265,21 @@ export default class SharedTexPreamblePlugin extends Plugin {
 		new LibrarySuggestModal(this.app, this.libraryChoices(), 'Select the library to preview', (c) => void this.preview(c)).open();
 	}
 
+	/** Pro: opens the error preview directly for the active library or macro file. */
+	async previewActiveErrors(): Promise<LibraryPreviewModal | null> {
+		if (!isPro()) {
+			this.needsPro('Error preview', 'error-preview');
+			return null;
+		}
+		const name = this.settings.active;
+		const choice = this.libraryChoices().find((c) => c.name === name) ?? { name: '', label: 'Macro file', path: this.settings.path };
+		return this.preview(choice);
+	}
+
 	/** Pro: opens the preview of one library. Defines nothing in the engine. */
 	async preview(choice: LibraryChoice): Promise<LibraryPreviewModal | null> {
 		if (!isPro()) {
-			this.needsPro('Library preview');
+			this.needsPro('Library preview', 'error-preview');
 			return null;
 		}
 		const file = choice.path === '' ? null : this.app.vault.getFileByPath(choice.path);
