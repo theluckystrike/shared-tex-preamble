@@ -134,13 +134,16 @@ No. Run the reload command after an edit.
 
 In MathJax, `\require` asks the engine to load an extension. The plugin loads no extension or package, so it rejects a file with a package command and keeps math loading inside your vault.
 
-### What did you not test?
+## NoteMods Pro
 
-- A real phone or tablet. Only the emulated phone window on desktop ran.
-- Obsidian versions other than 1.13.4 and 1.14.4.
-- Large macro files. The sample macro file has ten definitions.
-- Other plugins that change the math engine, such as other preamble plugins.
-- Live Preview refresh.
+One sponsorship unlocks Pro in this plugin and across the full NoteMods collection. Lock in the $15 lifetime tier on [GitHub Sponsors](https://github.com/sponsors/theluckystrike) before December 31, when the lifetime price moves from $15 to $29.
+
+| Plan | Price | Included |
+| --- | --- | --- |
+| Free | $0 | Core features with no account required |
+| NoteMods Pro | $5 monthly or $15 lifetime through Dec 31 ($29 after) | All Pro features in this plugin and every NoteMods plugin |
+
+Explore the [NoteMods starter vault](https://notemods.com/starter-vault/) or use the [quick install guide](https://notemods.com/install-now/) to get set up in minutes.
 
 ## Payment, account and network
 
