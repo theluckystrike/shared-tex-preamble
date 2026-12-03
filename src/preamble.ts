@@ -39,7 +39,8 @@ export interface Preamble {
 
 /** File types that the plugin reads. */
 export function isPreambleExtension(ext: string): boolean {
-	return ext === 'md' || ext === 'tex' || ext === 'sty';
+	const e = (ext ?? '').toLowerCase();
+	return e === 'md' || e === 'tex' || e === 'sty';
 }
 
 /**
@@ -48,8 +49,8 @@ export function isPreambleExtension(ext: string): boolean {
  * code blocks marked tex or latex. A Markdown file with no such block is TeX after its front matter.
  */
 export function extractTex(text: string, ext: string): string {
-	const lines = text.replace(/\r\n?/g, '\n').split('\n');
-	if (ext !== 'md') return lines.join('\n');
+	const lines = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
+	if ((ext ?? '').toLowerCase() !== 'md') return lines.join('\n');
 	let start = 0;
 	if (lines[0]?.trim() === '---') {
 		const end = lines.findIndex((l, i) => i > 0 && (l.trim() === '---' || l.trim() === '...'));
@@ -97,6 +98,7 @@ export function extractTex(text: string, ext: string): string {
 /** Removes TeX comments (an unescaped % to the end of its line). Keeps the line breaks. */
 export function stripComments(src: string): string {
 	return src
+		.replace(/\r\n?/g, '\n')
 		.split('\n')
 		.map((line) => {
 			for (let i = 0; i < line.length; i++) {
@@ -282,8 +284,9 @@ export function engineSource(def: MacroDef): string {
 export function sampleCall(def: MacroDef): string {
 	const letters = 'abcdefghi';
 	const first = def.optional === null ? 0 : 1;
+	const count = Number.isFinite(def.args) ? Math.max(0, Math.min(letters.length, Math.floor(def.args))) : 0;
 	let s = `\\${def.name}`;
-	for (let i = first; i < def.args; i++) s += `{${letters[i]}}`;
+	for (let i = first; i < count; i++) s += `{${letters[i]}}`;
 	return s;
 }
 
@@ -340,7 +343,7 @@ export function expand(src: string, defs: readonly MacroDef[]): { text: string; 
 				values.push(g);
 			} else if (r.peek() === '\\') {
 				const from = r.pos;
-				r.controlSequence();
+				if (r.controlSequence() === null) r.pos++;
 				values.push(text.slice(from, r.pos));
 			} else if (!r.done) {
 				values.push(r.peek());

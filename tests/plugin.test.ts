@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { App } from 'obsidian-test-mocks/obsidian';
 import SharedTexPreamblePlugin from '../src/main';
-import { mathError } from '../src/math';
+import { mathError, mathText } from '../src/math';
+import { expand, extractTex, isPreambleExtension, parsePreamble, sampleCall } from '../src/preamble';
 import { PRO_UI, SPONSORS, bindPro, isPro, resetPro } from '../src/pro';
 import { DEFAULT_SETTINGS, MAX_LIBRARIES, nextLibraryName, normalizeSettings } from '../src/settings';
 import manifest from '../manifest.json';
@@ -162,8 +163,7 @@ describe('mobile', () => {
 });
 
 describe('math text', () => {
-	it('reads MathJax 4 text and MathJax 3 glyph classes', async () => {
-		const { mathText } = await import('../src/math');
+	it('reads MathJax 4 text and MathJax 3 glyph classes', () => {
 		const v4 = createDiv();
 		v4.innerHTML = '<mjx-mn><mjx-c class="mjx-c32">2</mjx-c></mjx-mn><mjx-mo><mjx-c class="mjx-c2B">+</mjx-c></mjx-mo>';
 		expect(mathText(v4)).toBe('2+');
@@ -171,5 +171,42 @@ describe('math text', () => {
 		v3.innerHTML = '<mjx-mtext style="color: red;"><mjx-c class="mjx-c5C"></mjx-c><mjx-c class="mjx-c56"></mjx-c><mjx-c class="mjx-c78"></mjx-c></mjx-mtext>';
 		expect(mathText(v3)).toBe('\\Vx');
 		expect(mathError(v3)).toBe('Undefined control sequence \\Vx');
+	});
+
+	it('ignores out-of-range code points and handles lowercase hex classes', () => {
+		const el = createDiv();
+		el.innerHTML = '<mjx-c class="mjx-cFFFFFF"></mjx-c><mjx-c class="mjx-c2b"></mjx-c>';
+		expect(mathText(el)).toBe('+');
+	});
+});
+
+describe('defensive edge cases', () => {
+	it('accepts uppercase preamble extensions and strips UTF-8 BOM', () => {
+		expect(isPreambleExtension('TEX')).toBe(true);
+		expect(isPreambleExtension('MD')).toBe(true);
+		expect(isPreambleExtension('STY')).toBe(true);
+		expect(extractTex('\uFEFF---\ntitle: t\n---\n$$\n\\newcommand{\\R}{\\mathbb{R}}\n$$', 'MD')).toContain('\\newcommand{\\R}{\\mathbb{R}}');
+	});
+
+	it('parses CRLF preambles directly and clamps sampleCall args', () => {
+		const p = parsePreamble('\\newcommand{\\R}{\\mathbb{R}} % note\r\n\\newcommand{\\N}{\\mathbb{N}}\r\n');
+		expect(p.defs.map((d) => d.name)).toEqual(['R', 'N']);
+		expect(p.errors).toEqual([]);
+		expect(sampleCall({ name: 'foo', kind: 'newcommand', args: Number.NaN, optional: null, body: '', source: '', line: 1 })).toBe('\\foo');
+		expect(sampleCall({ name: 'foo', kind: 'newcommand', args: 99, optional: null, body: '', source: '', line: 1 })).toBe('\\foo{a}{b}{c}{d}{e}{f}{g}{h}{i}');
+	});
+
+	it('does not stall when expand sees a trailing lone backslash', () => {
+		const { defs } = parsePreamble('\\newcommand{\\wrap}[1]{(#1)}');
+		const res = expand('\\wrap\\', defs);
+		expect(res.error).toBeNull();
+		expect(res.text).toBe('(\\)');
+	});
+
+	it('returns missing status instead of throwing when vault.read rejects', async () => {
+		const { app, p } = await plugin({ 'Macros.tex': VCHECK }, { path: 'Macros.tex' });
+		vi.spyOn(app.vault, 'read').mockRejectedValueOnce(new Error('EIO'));
+		const r = await p.reload('command');
+		expect(r.status).toBe('missing');
 	});
 });

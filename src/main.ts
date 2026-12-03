@@ -146,7 +146,13 @@ export default class SharedTexPreamblePlugin extends Plugin {
 		const file = this.app.vault.getFileByPath(path);
 		if (!file) return { ...base, status: 'missing' };
 		if (!isPreambleExtension(file.extension)) return { ...base, status: 'wrong-type' };
-		const p = preambleOf(await this.app.vault.read(file), file);
+		let text: string;
+		try {
+			text = await this.app.vault.read(file);
+		} catch {
+			return { ...base, status: 'missing' };
+		}
+		const p = preambleOf(text, file);
 		// A package or file command rejects the whole file before the engine sees it, so no package is downloaded.
 		if (p.blocked.length > 0) return { ...base, status: 'rejected', errors: p.blocked };
 		if (p.defs.length === 0 && p.errors.length === 0) return { ...base, status: 'empty' };
@@ -283,7 +289,14 @@ export default class SharedTexPreamblePlugin extends Plugin {
 			return null;
 		}
 		const file = choice.path === '' ? null : this.app.vault.getFileByPath(choice.path);
-		const p = file && isPreambleExtension(file.extension) ? preambleOf(await this.app.vault.read(file), file) : null;
+		let p: Preamble | null = null;
+		if (file && isPreambleExtension(file.extension)) {
+			try {
+				p = preambleOf(await this.app.vault.read(file), file);
+			} catch {
+				p = null;
+			}
+		}
 		const modal = new LibraryPreviewModal(this.app, choice, p);
 		modal.open();
 		return modal;

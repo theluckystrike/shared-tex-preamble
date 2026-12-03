@@ -8,8 +8,10 @@ export function mathText(el: Element): string {
 	return glyphs
 		.map((c) => {
 			if (c.textContent) return c.textContent;
-			const m = /(?:^|\s)mjx-c([0-9A-F]+)(?:\s|$)/.exec(c.getAttribute('class') ?? '');
-			return m ? String.fromCodePoint(parseInt(m[1]!, 16)) : '';
+			const m = /(?:^|\s)mjx-c([0-9A-Fa-f]+)(?:\s|$)/.exec(c.getAttribute('class') ?? '');
+			if (!m) return '';
+			const cp = parseInt(m[1]!, 16);
+			return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
 		})
 		.join('');
 }

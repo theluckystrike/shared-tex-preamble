@@ -42,6 +42,7 @@ export class LibrarySuggestModal extends SuggestModal<LibraryChoice> {
 export class LibraryPreviewModal extends Modal {
 	/** Rows that show a math error, for the tests. */
 	sampleErrors = 0;
+	private closed = false;
 
 	constructor(
 		app: App,
@@ -52,6 +53,7 @@ export class LibraryPreviewModal extends Modal {
 	}
 
 	onOpen(): void {
+		this.closed = false;
 		void this.draw();
 	}
 
@@ -81,6 +83,7 @@ export class LibraryPreviewModal extends Modal {
 		for (const h of ['Line', 'Command', 'Sample', 'Result']) head.createEl('th', { text: h });
 		const body = table.createEl('tbody');
 		await loadMathJax();
+		if (this.closed) return;
 		for (const d of p.defs) {
 			const row = body.createEl('tr');
 			row.createEl('td', { text: String(d.line) });
@@ -106,6 +109,7 @@ export class LibraryPreviewModal extends Modal {
 			}
 		}
 		await finishRenderMath();
+		if (this.closed) return;
 		const total = p.errors.length + this.sampleErrors;
 		summary.setText(`${p.defs.length} definition${p.defs.length === 1 ? '' : 's'}, ${total} error${total === 1 ? '' : 's'}.`);
 		errorList.toggleClass('stp-hidden', total === 0);
@@ -120,6 +124,7 @@ export class LibraryPreviewModal extends Modal {
 	}
 
 	onClose(): void {
+		this.closed = true;
 		this.contentEl.empty();
 	}
 }
