@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Setting } from 'obsidian';
 import { App } from 'obsidian-test-mocks/obsidian';
-import { PRO_VALUE_HEADLINE } from '../src/license/github-obsidian';
+import {
+	PRO_BRAT_CTA_TEXT,
+	PRO_SPONSOR_CHECKOUT_URL,
+	PRO_VALUE_ACTIVATE_NOTE,
+	PRO_VALUE_COMPARE_CTA_TEXT,
+	PRO_VALUE_CTA_TEXT,
+	PRO_VALUE_HEADLINE,
+} from '../src/license/github-obsidian';
 import SharedTexPreamblePlugin from '../src/main';
 import { SharedTexPreambleSettingTab } from '../src/settings';
 import { bindPro, proGoUrl, resetPro } from '../src/pro';
@@ -31,8 +38,17 @@ describe('ProValueCard and Rank 14 Pro upgrades', () => {
 		const setting = new Setting(document.createElement('div'));
 		row.render(setting, {} as never);
 		expect(setting.settingEl.textContent).toContain(PRO_VALUE_HEADLINE);
+		const primary = setting.settingEl.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-cta-primary');
+		expect(primary?.getAttribute('href')).toBe(PRO_SPONSOR_CHECKOUT_URL);
+		expect(primary?.getAttribute('href')).toContain('tier_id=690565');
+		expect(primary?.textContent).toBe(PRO_VALUE_CTA_TEXT);
 		const link = setting.settingEl.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-cta');
 		expect(link?.getAttribute('href')).toBe('https://notemods.com/pro/go?p=shared-tex-preamble&s=settings');
+		expect(link?.textContent).toBe(PRO_VALUE_COMPARE_CTA_TEXT);
+		const brat = setting.settingEl.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-brat');
+		expect(brat?.textContent).toBe(PRO_BRAT_CTA_TEXT);
+		expect(setting.settingEl.querySelectorAll('ul.pf-pro-value-card-features li').length).toBe(3);
+		expect(setting.settingEl.querySelector('p.pf-pro-value-card-activate')?.textContent).toBe(PRO_VALUE_ACTIVATE_NOTE);
 
 		plugin.pro = fakePro(true) as never;
 		expect(row.visible()).toBe(false);
