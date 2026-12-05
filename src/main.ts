@@ -5,7 +5,7 @@ import { engineSource, extractTex, formatIssue, isPreambleExtension, parsePreamb
 import { SPONSORS, bindPro, isPro, resetPro, proNotice } from './pro';
 import { DEFAULT_SETTINGS, SharedTexPreambleSettingTab, normalizeSettings, type SharedTexPreambleSettings } from './settings';
 import { mathError } from './math';
-import { LibraryPreviewModal, LibrarySuggestModal, type LibraryChoice } from './preview';
+import { LibraryPreviewModal, LibrarySuggestModal, type LibraryChoice, type LibraryPreviewOptions } from './preview';
 import { setupHello } from './hello/index';
 import WHATS_NEW from './whats-new.json';
 
@@ -87,6 +87,10 @@ export default class SharedTexPreamblePlugin extends Plugin {
 	}
 
 	onunload(): void {
+		this.defined.clear();
+		this.last = null;
+		this.settingTab = null;
+		this.pro = null;
 		resetPro();
 	}
 
@@ -159,7 +163,14 @@ export default class SharedTexPreamblePlugin extends Plugin {
 		const errors = [...p.errors];
 		const loaded: string[] = [];
 		if (p.defs.length > 0) {
-			await loadMathJax();
+			try {
+				await loadMathJax();
+			} catch (e) {
+				const msg = e instanceof Error ? e.message : String(e);
+				errors.push({ line: 1, message: `MathJax failed to load: ${msg}` });
+				errors.sort((a, b) => a.line - b.line);
+				return { ...base, status: 'ok', loaded, errors, refreshed: 0 };
+			}
 			const inFile = new Set<string>();
 			for (const d of p.defs) {
 				let message: string | null;
@@ -177,7 +188,11 @@ export default class SharedTexPreamblePlugin extends Plugin {
 					if (!keep) this.defined.add(d.name);
 				} else errors.push({ line: d.line, message: `\\${d.name}: ${message}` });
 			}
-			await finishRenderMath();
+			try {
+				await finishRenderMath();
+			} catch {
+				// Best-effort flush; definitions have already been registered above.
+			}
 		}
 		errors.sort((a, b) => a.line - b.line);
 		const refreshed = loaded.length > 0 ? this.refreshReadingViews() : 0;
@@ -279,11 +294,11 @@ export default class SharedTexPreamblePlugin extends Plugin {
 		}
 		const name = this.settings.active;
 		const choice = this.libraryChoices().find((c) => c.name === name) ?? { name: '', label: 'Macro file', path: this.settings.path };
-		return this.preview(choice);
+		return this.preview(choice, { errorsOnly: true });
 	}
 
 	/** Pro: opens the preview of one library. Defines nothing in the engine. */
-	async preview(choice: LibraryChoice): Promise<LibraryPreviewModal | null> {
+	async preview(choice: LibraryChoice, options: LibraryPreviewOptions = {}): Promise<LibraryPreviewModal | null> {
 		if (!isPro()) {
 			this.needsPro('Library preview', 'error-preview');
 			return null;
@@ -297,7 +312,7 @@ export default class SharedTexPreamblePlugin extends Plugin {
 				p = null;
 			}
 		}
-		const modal = new LibraryPreviewModal(this.app, choice, p);
+		const modal = new LibraryPreviewModal(this.app, choice, p, options);
 		modal.open();
 		return modal;
 	}

@@ -224,4 +224,69 @@ describe('defensive edge cases', () => {
 		expect(modal.contentEl.textContent).toContain('No macro definitions found in this file.');
 		expect(modal.contentEl.dataset.state).toBe('done');
 	});
+
+	it('filters LibraryPreviewModal rows by query and Errors only toggle with accessible status updates', async () => {
+		const app = App.createConfigured__({});
+		const p = parsePreamble('\\newcommand{\\Alpha}{\\alpha}\n\\newcommand{\\Loop}{\\Loop}\n\\newcommand{\\Beta}{\\beta}');
+		const modal = new LibraryPreviewModal(app as never, { name: 'Math', label: 'Math', path: 'Math.tex' }, p);
+		modal.onOpen();
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		expect(modal.contentEl.dataset.state).toBe('done');
+		expect(modal.sampleErrors).toBe(1);
+		const summary = modal.contentEl.querySelector('p[role="status"]');
+		expect(summary?.textContent).toBe('3 definitions, 1 error.');
+		const input = modal.contentEl.querySelector<HTMLInputElement>('input.stp-filter-input');
+		const toggle = modal.contentEl.querySelector<HTMLButtonElement>('button.stp-filter-toggle');
+		expect(input?.getAttribute('aria-label')).toBe('Filter macro definitions');
+		expect(toggle?.getAttribute('aria-pressed')).toBe('false');
+
+		// Filter by command name
+		input!.value = 'beta';
+		input!.dispatchEvent(new Event('input'));
+		const rows = Array.from(modal.contentEl.querySelectorAll('tbody tr'));
+		expect(rows.filter((r) => !r.classList.contains('stp-hidden'))).toHaveLength(1);
+		expect(summary?.textContent).toBe('Showing 1 of 3 definitions, 1 error.');
+
+		// Escape clears non-empty filter
+		input!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		expect(input!.value).toBe('');
+		expect(rows.filter((r) => !r.classList.contains('stp-hidden'))).toHaveLength(3);
+		expect(summary?.textContent).toBe('3 definitions, 1 error.');
+
+		// Errors only toggle
+		toggle!.click();
+		expect(toggle?.getAttribute('aria-pressed')).toBe('true');
+		expect(rows.filter((r) => !r.classList.contains('stp-hidden'))).toHaveLength(1);
+		expect(summary?.textContent).toBe('Showing 1 of 3 definitions, 1 error.');
+
+		// Query with no matches shows empty-filter status
+		input!.value = 'nonexistent';
+		input!.dispatchEvent(new Event('input'));
+		expect(modal.contentEl.querySelector('table')?.classList.contains('stp-hidden')).toBe(true);
+		expect(modal.contentEl.textContent).toContain('No matching macro definitions.');
+		modal.onClose();
+	});
+
+	it('starts LibraryPreviewModal in errorsOnly mode when requested', async () => {
+		const app = App.createConfigured__({});
+		const p = parsePreamble('\\newcommand{\\Alpha}{\\alpha}\n\\newcommand{\\Loop}{\\Loop}');
+		const modal = new LibraryPreviewModal(app as never, { name: 'Math', label: 'Math', path: 'Math.tex' }, p, { errorsOnly: true });
+		modal.onOpen();
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		const toggle = modal.contentEl.querySelector<HTMLButtonElement>('button.stp-filter-toggle');
+		expect(toggle?.getAttribute('aria-pressed')).toBe('true');
+		const rows = Array.from(modal.contentEl.querySelectorAll('tbody tr'));
+		expect(rows.filter((r) => !r.classList.contains('stp-hidden'))).toHaveLength(1);
+		modal.onClose();
+	});
+
+	it('resets plugin state cleanly on onunload', async () => {
+		const { p } = await plugin({ 'Macros.tex': VCHECK }, { path: 'Macros.tex' });
+		await p.reload('command');
+		expect(p.last).not.toBeNull();
+		p.onunload();
+		expect(p.last).toBeNull();
+		expect(p.pro).toBeNull();
+		expect(isPro()).toBe(false);
+	});
 });

@@ -35,6 +35,17 @@ export class LibrarySuggestModal extends SuggestModal<LibraryChoice> {
 	}
 }
 
+export interface LibraryPreviewOptions {
+	/** When true, start with the "Errors only" filter enabled. */
+	errorsOnly?: boolean;
+}
+
+interface PreviewRow {
+	el: HTMLTableRowElement;
+	searchText: string;
+	hasError: boolean;
+}
+
 /**
  * Pro: the definitions of a library, a sample of each and the errors. The plugin expands each sample itself
  * and gives only the result to the engine, so the preview adds no definition to the engine.
@@ -43,11 +54,13 @@ export class LibraryPreviewModal extends Modal {
 	/** Rows that show a math error, for the tests. */
 	sampleErrors = 0;
 	private closed = false;
+	private keydownHandler: ((ev: KeyboardEvent) => void) | null = null;
 
 	constructor(
 		app: App,
 		private readonly choice: LibraryChoice,
 		private readonly preamble: Preamble | null,
+		private readonly options: LibraryPreviewOptions = {},
 	) {
 		super(app);
 	}
@@ -57,8 +70,16 @@ export class LibraryPreviewModal extends Modal {
 		void this.draw();
 	}
 
+	private detachKeydown(): void {
+		if (this.keydownHandler) {
+			this.contentEl.removeEventListener('keydown', this.keydownHandler);
+			this.keydownHandler = null;
+		}
+	}
+
 	private async draw(): Promise<void> {
 		const { contentEl } = this;
+		this.detachKeydown();
 		this.sampleErrors = 0;
 		contentEl.empty();
 		contentEl.addClass('stp-preview');
@@ -86,12 +107,47 @@ export class LibraryPreviewModal extends Modal {
 			contentEl.dataset.state = 'done';
 			return;
 		}
+		let errorsOnly = Boolean(this.options.errorsOnly);
+		const filterBar = contentEl.createDiv({ cls: 'stp-filter-bar' });
+		const filterInput = filterBar.createEl('input', {
+			cls: 'stp-filter-input',
+			attr: {
+				type: 'search',
+				placeholder: 'Filter by command or line...',
+				'aria-label': 'Filter macro definitions',
+			},
+		});
+		const errorsToggle = filterBar.createEl('button', {
+			text: 'Errors only',
+			cls: 'stp-filter-toggle',
+			attr: {
+				type: 'button',
+				'aria-pressed': String(errorsOnly),
+			},
+		});
+		const emptyFilter = contentEl.createEl('p', {
+			text: 'No matching macro definitions.',
+			cls: 'stp-muted stp-hidden',
+			attr: { role: 'status', 'aria-live': 'polite' },
+		});
 		const table = contentEl.createEl('table', { cls: 'stp-table', attr: { 'aria-label': `Macro definitions for ${this.choice.label}` } });
 		const head = table.createEl('thead').createEl('tr');
 		for (const h of ['Line', 'Command', 'Sample', 'Result']) head.createEl('th', { text: h, attr: { scope: 'col' } });
 		const body = table.createEl('tbody');
-		await loadMathJax();
+		try {
+			await loadMathJax();
+		} catch (e) {
+			if (this.closed) return;
+			const msg = e instanceof Error ? e.message : String(e);
+			summary.setText('MathJax failed to load for this preview.');
+			contentEl.createEl('p', { text: `Unable to load MathJax: ${msg}`, cls: 'stp-error', attr: { role: 'alert' } });
+			filterBar.addClass('stp-hidden');
+			table.addClass('stp-hidden');
+			contentEl.dataset.state = 'done';
+			return;
+		}
 		if (this.closed) return;
+		const rows: PreviewRow[] = [];
 		for (const d of p.defs) {
 			const row = body.createEl('tr');
 			row.createEl('td', { text: String(d.line) });
@@ -110,16 +166,69 @@ export class LibraryPreviewModal extends Modal {
 					message = e instanceof Error ? e.message : String(e);
 				}
 			}
+			const hasError = message !== null;
 			if (message !== null) {
 				this.sampleErrors++;
 				cell.createSpan({ text: message, cls: 'stp-error' });
 				errorList.createEl('li', { text: `line ${d.line}: \\${d.name}: ${message}` });
 			}
+			rows.push({
+				el: row,
+				searchText: `${d.line} \\${d.name} ${d.name} ${call}`.toLowerCase(),
+				hasError,
+			});
 		}
-		await finishRenderMath();
+		try {
+			await finishRenderMath();
+		} catch {
+			// Best-effort flush; individual row results are already rendered above.
+		}
 		if (this.closed) return;
 		const total = p.errors.length + this.sampleErrors;
-		summary.setText(`${p.defs.length} definition${p.defs.length === 1 ? '' : 's'}, ${total} error${total === 1 ? '' : 's'}.`);
+		const applyFilter = () => {
+			const q = filterInput.value.trim().toLowerCase();
+			let visible = 0;
+			for (const r of rows) {
+				const matchesText = q === '' || r.searchText.includes(q);
+				const matchesErrors = !errorsOnly || r.hasError;
+				const show = matchesText && matchesErrors;
+				r.el.toggleClass('stp-hidden', !show);
+				if (show) visible++;
+			}
+			errorsToggle.setAttr('aria-pressed', String(errorsOnly));
+			table.toggleClass('stp-hidden', visible === 0);
+			emptyFilter.toggleClass('stp-hidden', visible > 0);
+			const isFiltered = q !== '' || errorsOnly;
+			const errorPart = `${total} error${total === 1 ? '' : 's'}`;
+			if (isFiltered) {
+				summary.setText(`Showing ${visible} of ${p.defs.length} definition${p.defs.length === 1 ? '' : 's'}, ${errorPart}.`);
+			} else {
+				summary.setText(`${p.defs.length} definition${p.defs.length === 1 ? '' : 's'}, ${errorPart}.`);
+			}
+		};
+		filterInput.addEventListener('input', applyFilter);
+		filterInput.addEventListener('keydown', (ev: KeyboardEvent) => {
+			if (ev.key === 'Escape' && filterInput.value !== '') {
+				ev.preventDefault();
+				ev.stopPropagation();
+				filterInput.value = '';
+				applyFilter();
+			}
+		});
+		errorsToggle.addEventListener('click', () => {
+			errorsOnly = !errorsOnly;
+			applyFilter();
+		});
+		this.keydownHandler = (ev: KeyboardEvent) => {
+			if (ev.key === '/' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+				const target = ev.target as HTMLElement | null;
+				if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+				ev.preventDefault();
+				filterInput.focus();
+			}
+		};
+		contentEl.addEventListener('keydown', this.keydownHandler);
+		applyFilter();
 		errorList.toggleClass('stp-hidden', total === 0);
 		contentEl.dataset.state = 'done';
 	}
@@ -133,6 +242,7 @@ export class LibraryPreviewModal extends Modal {
 
 	onClose(): void {
 		this.closed = true;
+		this.detachKeydown();
 		this.contentEl.empty();
 	}
 }

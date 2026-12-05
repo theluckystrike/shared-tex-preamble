@@ -12,6 +12,23 @@
 	display: none;
 }
 
+.stp-preview .stp-filter-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--size-4-2);
+	margin: var(--size-4-2) 0 var(--size-4-3);
+}
+
+.stp-preview .stp-filter-input {
+	flex: 1 1 12rem;
+}
+
+.stp-preview .stp-filter-toggle[aria-pressed="true"] {
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
 .stp-preview .stp-table {
 	width: 100%;
 	border-collapse: collapse;
