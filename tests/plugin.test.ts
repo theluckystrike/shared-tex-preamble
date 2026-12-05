@@ -4,6 +4,7 @@ import { App } from 'obsidian-test-mocks/obsidian';
 import SharedTexPreamblePlugin from '../src/main';
 import { mathError, mathText } from '../src/math';
 import { expand, extractTex, isPreambleExtension, parsePreamble, sampleCall } from '../src/preamble';
+import { LibraryPreviewModal } from '../src/preview';
 import { PRO_UI, SPONSORS, bindPro, isPro, resetPro } from '../src/pro';
 import { DEFAULT_SETTINGS, MAX_LIBRARIES, nextLibraryName, normalizeSettings } from '../src/settings';
 import manifest from '../manifest.json';
@@ -208,5 +209,19 @@ describe('defensive edge cases', () => {
 		vi.spyOn(app.vault, 'read').mockRejectedValueOnce(new Error('EIO'));
 		const r = await p.reload('command');
 		expect(r.status).toBe('missing');
+	});
+
+	it('renders an accessible empty state in LibraryPreviewModal and resets sampleErrors on reopen', async () => {
+		const app = App.createConfigured__({});
+		const emptyPreamble = parsePreamble('% comment only');
+		const modal = new LibraryPreviewModal(app as never, { name: '', label: 'Macro file', path: 'Macros.tex' }, emptyPreamble);
+		modal.sampleErrors = 3;
+		modal.onOpen();
+		await Promise.resolve();
+		expect(modal.sampleErrors).toBe(0);
+		expect(modal.contentEl.querySelector('table')).toBeNull();
+		expect(modal.contentEl.querySelector('p[role="status"]')?.textContent).toBe('0 definitions, 0 errors.');
+		expect(modal.contentEl.textContent).toContain('No macro definitions found in this file.');
+		expect(modal.contentEl.dataset.state).toBe('done');
 	});
 });

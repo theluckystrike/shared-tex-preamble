@@ -1,10 +1,9 @@
 {
 	"id": "shared-tex-preamble",
 	"name": "Shared TeX Preamble",
-	"version": "1.1.7",
+	"version": "1.1.11",
 	"changes": [
-		"The Pro notice of Shared TeX Preamble now says that one payment turns on Pro in every NoteMods plugin.",
-		"The Shared TeX Preamble notice for a Pro feature now has a Sponsor on GitHub button."
+		"The library preview modal now shows a clear empty state when no macro definitions are found, adds accessible status and table semantics, and resets sample error counts cleanly when reopened."
 	],
 	"tip": "Reload the macro file to apply a changed definition.",
 	"thanks": "Hi, I am Michael, a solo developer in Poland. Shared TeX Preamble is one of over 100 small plugins that I make. Thank you for using it in your math notes.",

@@ -59,6 +59,7 @@ export class LibraryPreviewModal extends Modal {
 
 	private async draw(): Promise<void> {
 		const { contentEl } = this;
+		this.sampleErrors = 0;
 		contentEl.empty();
 		contentEl.addClass('stp-preview');
 		contentEl.dataset.state = 'loading';
@@ -66,11 +67,11 @@ export class LibraryPreviewModal extends Modal {
 		contentEl.createEl('p', { text: this.choice.path === '' ? 'No file is selected for this library.' : this.choice.path, cls: 'stp-muted' });
 		const p = this.preamble;
 		if (!p) {
-			contentEl.createEl('p', { text: 'The file does not exist or is not a .md, .tex or .sty file.', cls: 'stp-error' });
+			contentEl.createEl('p', { text: 'The file does not exist or is not a .md, .tex or .sty file.', cls: 'stp-error', attr: { role: 'alert' } });
 			contentEl.dataset.state = 'done';
 			return;
 		}
-		const summary = contentEl.createEl('p', { cls: 'stp-summary' });
+		const summary = contentEl.createEl('p', { cls: 'stp-summary', attr: { role: 'status', 'aria-live': 'polite' } });
 		if (p.blocked.length > 0) {
 			summary.setText(`Rejected: the file has ${p.blocked.length} package command${p.blocked.length === 1 ? '' : 's'}. Reload loads nothing from it.`);
 			this.issueList(p.blocked.map(formatIssue));
@@ -78,9 +79,16 @@ export class LibraryPreviewModal extends Modal {
 			return;
 		}
 		const errorList = this.issueList(p.errors.map(formatIssue));
-		const table = contentEl.createEl('table', { cls: 'stp-table' });
+		if (p.defs.length === 0) {
+			summary.setText(`0 definitions, ${p.errors.length} error${p.errors.length === 1 ? '' : 's'}.`);
+			contentEl.createEl('p', { text: 'No macro definitions found in this file.', cls: 'stp-muted' });
+			errorList.toggleClass('stp-hidden', p.errors.length === 0);
+			contentEl.dataset.state = 'done';
+			return;
+		}
+		const table = contentEl.createEl('table', { cls: 'stp-table', attr: { 'aria-label': `Macro definitions for ${this.choice.label}` } });
 		const head = table.createEl('thead').createEl('tr');
-		for (const h of ['Line', 'Command', 'Sample', 'Result']) head.createEl('th', { text: h });
+		for (const h of ['Line', 'Command', 'Sample', 'Result']) head.createEl('th', { text: h, attr: { scope: 'col' } });
 		const body = table.createEl('tbody');
 		await loadMathJax();
 		if (this.closed) return;
@@ -117,7 +125,7 @@ export class LibraryPreviewModal extends Modal {
 	}
 
 	private issueList(lines: string[]): HTMLUListElement {
-		const ul = this.contentEl.createEl('ul', { cls: 'stp-errors' });
+		const ul = this.contentEl.createEl('ul', { cls: 'stp-errors', attr: { 'aria-label': 'Preview errors' } });
 		for (const l of lines) ul.createEl('li', { text: l });
 		ul.toggleClass('stp-hidden', lines.length === 0);
 		return ul;
