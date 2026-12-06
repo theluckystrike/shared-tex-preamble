@@ -364,3 +364,41 @@ export function expand(src: string, defs: readonly MacroDef[]): { text: string; 
 export function formatIssue(i: Issue): string {
 	return `line ${i.line}: ${i.message}`;
 }
+
+export interface MacroSnippet {
+	text: string;
+	/** Character offset from the start of text where the cursor should land after insertion. */
+	cursorOffset: number;
+}
+
+/**
+ * Builds an editor snippet for a macro definition: "\R" for 0 args, "\norm{}" for 1 required arg,
+ * with cursorOffset inside the first "{}" when at least one required argument is present.
+ */
+export function macroInsertSnippet(def: MacroDef): MacroSnippet {
+	const prefix = `\\${def.name}`;
+	if (def.kind === 'DeclareMathOperator') return { text: prefix, cursorOffset: prefix.length };
+	const first = def.optional === null ? 0 : 1;
+	const count = Number.isFinite(def.args) ? Math.max(0, Math.min(9, Math.floor(def.args))) : 0;
+	const required = Math.max(0, count - first);
+	if (required === 0) return { text: prefix, cursorOffset: prefix.length };
+	return { text: `${prefix}${'{}'.repeat(required)}`, cursorOffset: prefix.length + 1 };
+}
+
+/**
+ * Returns one effective MacroDef per command name in declaration order.
+ * A later \providecommand does not override an earlier definition of the same name.
+ */
+export function dedupeMacros(defs: readonly MacroDef[]): MacroDef[] {
+	const order: string[] = [];
+	const map = new Map<string, MacroDef>();
+	for (const d of defs) {
+		if (!map.has(d.name)) {
+			order.push(d.name);
+			map.set(d.name, d);
+		} else if (d.kind !== 'providecommand') {
+			map.set(d.name, d);
+		}
+	}
+	return order.map((name) => map.get(name)!);
+}

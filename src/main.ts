@@ -1,11 +1,11 @@
-import { MarkdownView, Notice, Plugin, finishRenderMath, loadMathJax, renderMath, type TFile } from 'obsidian';
+import { MarkdownView, Notice, Plugin, TFile, finishRenderMath, loadMathJax, renderMath, type Editor, type TAbstractFile } from 'obsidian';
 import type { SponsorsManager } from './license/index';
 import { createGitHubSponsors } from './license/github-obsidian';
-import { engineSource, extractTex, formatIssue, isPreambleExtension, parsePreamble, type Issue, type Preamble } from './preamble';
+import { dedupeMacros, engineSource, extractTex, formatIssue, isPreambleExtension, macroInsertSnippet, parsePreamble, type Issue, type MacroDef, type Preamble } from './preamble';
 import { SPONSORS, bindPro, isPro, resetPro, proNotice } from './pro';
 import { DEFAULT_SETTINGS, SharedTexPreambleSettingTab, normalizeSettings, type SharedTexPreambleSettings } from './settings';
 import { mathError } from './math';
-import { LibraryPreviewModal, LibrarySuggestModal, type LibraryChoice, type LibraryPreviewOptions } from './preview';
+import { LibraryPreviewModal, LibrarySuggestModal, MacroInsertModal, type LibraryChoice, type LibraryPreviewOptions } from './preview';
 import { setupHello } from './hello/index';
 import WHATS_NEW from './whats-new.json';
 
@@ -15,6 +15,8 @@ const PRO_TICK_MS = 6 * 60 * 60 * 1000;
 const NOTICE_ISSUES = 3;
 /** Notice time in ms for a problem, so there is time to read the line numbers. */
 const PROBLEM_NOTICE_MS = 10_000;
+/** Debounce delay before auto-reloading after a save to the active macro file. */
+export const AUTO_RELOAD_DEBOUNCE_MS = 400;
 
 export interface LoadResult {
 	/** ok = definitions loaded; the other values = nothing loaded. */
@@ -44,6 +46,8 @@ export default class SharedTexPreamblePlugin extends Plugin {
 	private queue: Promise<unknown> = Promise.resolve();
 	/** Commands that this plugin gave the engine. A \providecommand can define them again at a reload. */
 	private defined = new Set<string>();
+	/** Pending debounce timer for auto-reload on macro file save. */
+	private autoReloadTimer: number | null = null;
 
 	async onload(): Promise<void> {
 		// First: "What's new" reads its state before the settings load (packages/hello). It does not wait.
@@ -64,6 +68,11 @@ export default class SharedTexPreamblePlugin extends Plugin {
 			callback: () => void this.reload('command'),
 		});
 		this.addCommand({
+			id: 'insert-macro',
+			name: 'Insert a macro from the active preamble',
+			editorCallback: (editor: Editor) => void this.chooseMacroToInsert(editor),
+		});
+		this.addCommand({
 			id: 'select-library',
 			name: 'Select a macro library',
 			callback: () => this.chooseLibrary(),
@@ -80,6 +89,7 @@ export default class SharedTexPreamblePlugin extends Plugin {
 		});
 
 		this.app.workspace.onLayoutReady(() => {
+			this.registerEvent(this.app.vault.on('modify', (file) => this.onVaultModify(file)));
 			void this.reload('startup');
 			void pro.refresh();
 			this.registerInterval(window.setInterval(() => void pro.refresh(), PRO_TICK_MS));
@@ -87,6 +97,10 @@ export default class SharedTexPreamblePlugin extends Plugin {
 	}
 
 	onunload(): void {
+		if (this.autoReloadTimer !== null) {
+			window.clearTimeout(this.autoReloadTimer);
+			this.autoReloadTimer = null;
+		}
 		this.defined.clear();
 		this.last = null;
 		this.settingTab = null;
@@ -249,6 +263,60 @@ export default class SharedTexPreamblePlugin extends Plugin {
 				return;
 			}
 		}
+	}
+
+	/** Auto-reloads the active macro file after edits when autoReload is enabled. */
+	onVaultModify(file: TAbstractFile): void {
+		if (!this.settings.autoReload || !(file instanceof TFile)) return;
+		const active = this.activePath();
+		if (!active || file.path !== active) return;
+		if (this.autoReloadTimer !== null) window.clearTimeout(this.autoReloadTimer);
+		this.autoReloadTimer = window.setTimeout(() => {
+			this.autoReloadTimer = null;
+			void this.reload('startup');
+		}, AUTO_RELOAD_DEBOUNCE_MS);
+	}
+
+	/** Inserts a macro snippet at the current editor cursor and places the cursor inside the first argument braces. */
+	insertMacro(editor: Editor, def: MacroDef): void {
+		const snippet = macroInsertSnippet(def);
+		const from = editor.getCursor('from');
+		editor.replaceSelection(snippet.text);
+		editor.setCursor({ line: from.line, ch: from.ch + snippet.cursorOffset });
+	}
+
+	/** Opens a picker of macros from the active preamble and inserts the chosen macro into the editor. */
+	async chooseMacroToInsert(editor: Editor): Promise<MacroInsertModal | null> {
+		const path = this.activePath();
+		if (path === '') {
+			new Notice(`${this.manifest.name}: select a macro file in the plugin settings.`);
+			return null;
+		}
+		const file = this.app.vault.getFileByPath(path);
+		if (!file || !isPreambleExtension(file.extension)) {
+			new Notice(`Shared TeX Preamble: "${path}" does not exist or is not a .md, .tex or .sty file.`);
+			return null;
+		}
+		let text: string;
+		try {
+			text = await this.app.vault.read(file);
+		} catch {
+			new Notice(`Shared TeX Preamble: could not read "${path}".`);
+			return null;
+		}
+		const p = preambleOf(text, file);
+		if (p.blocked.length > 0) {
+			new Notice(`Shared TeX Preamble: "${path}" was rejected because it contains package commands.`);
+			return null;
+		}
+		const defs = dedupeMacros(p.defs);
+		if (defs.length === 0) {
+			new Notice(`Shared TeX Preamble: "${path}" has no macro definitions.`);
+			return null;
+		}
+		const modal = new MacroInsertModal(this.app, defs, (def) => this.insertMacro(editor, def));
+		modal.open();
+		return modal;
 	}
 
 	/** Pro: the libraries to choose from, with the macro file first. */

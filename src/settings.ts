@@ -13,6 +13,8 @@ export interface MacroLibrary {
 export interface SharedTexPreambleSettings {
 	/** Vault path of the macro file (free). */
 	path: string;
+	/** Reload the active macro file automatically when it is saved. */
+	autoReload: boolean;
 	/** Pro: named macro libraries. */
 	libraries: MacroLibrary[];
 	/** Pro: name of the library to load instead of the macro file. Empty = the macro file. */
@@ -21,6 +23,7 @@ export interface SharedTexPreambleSettings {
 
 export const DEFAULT_SETTINGS: SharedTexPreambleSettings = {
 	path: '',
+	autoReload: false,
 	libraries: [],
 	active: '',
 };
@@ -44,6 +47,7 @@ export function normalizeSettings(saved: Partial<SharedTexPreambleSettings> | nu
 	const active = typeof s.active === 'string' && libraries.some((l) => l.name === s.active) ? s.active : '';
 	return {
 		path: typeof s.path === 'string' ? s.path.trim() : DEFAULT_SETTINGS.path,
+		autoReload: typeof s.autoReload === 'boolean' ? s.autoReload : DEFAULT_SETTINGS.autoReload,
 		libraries,
 		active,
 	};
@@ -86,6 +90,11 @@ export class SharedTexPreambleSettingTab extends PluginSettingTab {
 				name: 'Reload the macros',
 				desc: this.plugin.statusText(),
 				action: () => void this.plugin.reload('command'),
+			},
+			{
+				name: 'Auto-reload when the macro file changes',
+				desc: 'Reload the active macro file automatically after you edit and save it, then refresh open Reading views.',
+				control: { type: 'toggle', key: 'autoReload', defaultValue: DEFAULT_SETTINGS.autoReload },
 			},
 			{
 				name: 'Removed definitions',

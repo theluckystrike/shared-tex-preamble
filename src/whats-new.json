@@ -1,9 +1,10 @@
 {
 	"id": "shared-tex-preamble",
 	"name": "Shared TeX Preamble",
-	"version": "1.1.13",
+	"version": "1.2.0",
 	"changes": [
-		"The Pro value card in Settings now shows direct GitHub Sponsors options for both $29 lifetime one-time access and $9/mo monthly access with cancel anytime flexibility."
+		"Added an optional Auto-reload setting that reloads the active macro file and refreshes open Reading views after you edit and save it.",
+		"Added the \"Insert a macro from the active preamble\" command to search your macros by name or body and insert them at the cursor with argument braces ready."
 	],
 	"tip": "Reload the macro file to apply a changed definition.",
 	"thanks": "Hi, I am Michael, a solo developer in Poland. Shared TeX Preamble is one of over 100 small plugins that I make. Thank you for using it in your math notes.",

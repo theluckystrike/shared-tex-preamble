@@ -38,11 +38,17 @@ The definitions go to the math engine, not into your notes. Two notes that use `
 
 <img src="https://raw.githubusercontent.com/theluckystrike/shared-tex-preamble/HEAD/docs/two-notes.png" alt="A probability note and a linear algebra note side by side, both using the shared macros" width="720">
 
-### Reload with a command
+### Reload with a command or on save
 
 After you edit the macro file, run "Shared TeX Preamble: Reload the macro file" from the command palette, or select "Reload the macros" in the settings. The plugin reads the file again, gives the definitions to the engine and draws each open Reading view again. A notice tells you how many definitions loaded and how many Reading views it refreshed.
 
+If you prefer automatic updates while editing, turn on "Auto-reload when the macro file changes" in Settings. Saving the active macro file then reloads your definitions after a short pause and refreshes open Reading views.
+
 <img src="https://raw.githubusercontent.com/theluckystrike/shared-tex-preamble/HEAD/docs/reload-notice.png" alt="A notice after reload: ten definitions loaded and the Reading views refreshed" width="720">
+
+### Insert a macro from the active preamble
+
+Run "Shared TeX Preamble: Insert a macro from the active preamble" while editing a Markdown note to search all commands in your active macro file by name or replacement body. Selecting a macro inserts it at the cursor with empty braces for required arguments and places the cursor inside the first pair of braces.
 
 ### Notices for problems
 
@@ -102,6 +108,7 @@ After a minor or major update, this plugin opens one What's new tab in the backg
 | --- | --- |
 | Macro file | The vault file with your definitions: `.md`, `.tex` or `.sty`. |
 | Reload the macros | Loads the file again. The description shows the result of the last load. |
+| Auto-reload when the macro file changes | Optional toggle. Reloads the active macro file after you save edits and refreshes open Reading views. |
 | Removed definitions | A note that explains the limit below. |
 | Named libraries (Pro) | A list of libraries, each with a name and a file. |
 | Active library (Pro) | The library to load in place of the macro file. |
@@ -128,7 +135,7 @@ Not by itself. Reload draws only Reading views again. Live Preview was not teste
 
 ### Does it reload when I save the macro file?
 
-No. Run the reload command after an edit.
+By default, no. Turn on "Auto-reload when the macro file changes" in Settings if you want saves to reload automatically, or run the reload command after an edit.
 
 ### Why is my `\usepackage` line rejected?
 

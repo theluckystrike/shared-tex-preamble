@@ -1,5 +1,5 @@
 import { Modal, SuggestModal, finishRenderMath, loadMathJax, renderMath, type App } from 'obsidian';
-import { expand, formatIssue, sampleCall, type Preamble } from './preamble';
+import { expand, formatIssue, sampleCall, type MacroDef, type Preamble } from './preamble';
 import { mathError } from './math';
 
 export interface LibraryChoice {
@@ -32,6 +32,37 @@ export class LibrarySuggestModal extends SuggestModal<LibraryChoice> {
 
 	onChooseSuggestion(c: LibraryChoice): void {
 		this.onPick(c);
+	}
+}
+
+/** Quick picker to insert a macro from the active preamble into the current Markdown editor. */
+export class MacroInsertModal extends SuggestModal<MacroDef> {
+	constructor(
+		app: App,
+		private readonly defs: readonly MacroDef[],
+		private readonly onPick: (def: MacroDef) => void,
+	) {
+		super(app);
+		this.setPlaceholder('Search macros by command or body');
+	}
+
+	getSuggestions(query: string): MacroDef[] {
+		const q = query.trim().toLowerCase();
+		if (q === '') return [...this.defs];
+		const byName = this.defs.filter((d) => `\\${d.name}`.toLowerCase().includes(q));
+		const byBody = this.defs.filter((d) => !`\\${d.name}`.toLowerCase().includes(q) && d.body.toLowerCase().includes(q));
+		return [...byName, ...byBody];
+	}
+
+	renderSuggestion(d: MacroDef, el: HTMLElement): void {
+		const title = el.createDiv({ text: `\\${d.name}` });
+		title.createEl('small', { text: ` ${d.args} arg${d.args === 1 ? '' : 's'}`, cls: 'stp-muted' });
+		const preview = d.body.length > 80 ? `${d.body.slice(0, 80)}...` : d.body;
+		el.createEl('small', { text: preview, cls: 'stp-muted' });
+	}
+
+	onChooseSuggestion(d: MacroDef): void {
+		this.onPick(d);
 	}
 }
 
