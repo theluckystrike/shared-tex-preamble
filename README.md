@@ -164,11 +164,11 @@ After a successful check, Pro can work offline for up to 14 days. Sign out or a 
 
 Report bugs and feature requests in this repository's issues. Add your Obsidian version, the device and a small macro file that shows the problem.
 
-## Thirty-second quickstart
+## 30-second workflow quickstart
 
-1. Open Obsidian Settings, select Community plugins, and enable Shared Tex Preamble.
-2. Open the Shared Tex Preamble settings tab to review default vault options.
-3. Run the main command from the Obsidian command palette to test it on any note.
+1. Create a vault file such as `Macros.md` (or a `.tex` or `.sty` file) with your `\newcommand` or `\DeclareMathOperator` definitions inside a `$$` block or `tex` code block.
+2. Open Settings, go to Shared TeX Preamble, and select that file under "Macro file" so the plugin loads your definitions into MathJax right away.
+3. Use your shared macros like `$\norm{x} \in \R$` in any note, and run "Reload the macro file" from the command palette whenever you update them.
 
 ## Free and Pro comparison
 
@@ -183,3 +183,7 @@ Report bugs and feature requests in this repository's issues. Add your Obsidian 
 - [Start monthly Pro ($9/mo, cancel anytime)](https://github.com/sponsors/theluckystrike/sponsorships?sponsor=theluckystrike&tier_id=690564&frequency=recurring)
 - [Try 60 free Obsidian browser tools](https://notemods.com/tools/)
 - [Download 35 Obsidian Starter Vaults](https://notemods.com/starter-vault/)
+
+## Need a custom Obsidian plugin for work
+
+Need custom math tooling, internal vault automation, or a private team plugin? [NoteMods Custom](https://notemods.com/custom/) offers a $199 tweak for targeted fixes, a $999 sprint for a scoped build, and a $9,999 same-day dedicated build when your team can't wait. If you just want Pro across all 278+ existing plugins, [NoteMods Pro](https://notemods.com/pro/) is $9/mo monthly or $29 lifetime.
