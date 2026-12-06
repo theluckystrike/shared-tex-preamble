@@ -1,10 +1,9 @@
 {
 	"id": "shared-tex-preamble",
 	"name": "Shared TeX Preamble",
-	"version": "1.1.12",
+	"version": "1.1.13",
 	"changes": [
-		"The library preview modal now includes a search filter and an Errors only toggle with keyboard shortcuts, live status announcements, and defensive MathJax load error handling.",
-		"Plugin unload now resets internal state cleanly."
+		"The Pro value card in Settings now shows direct GitHub Sponsors options for both $29 lifetime one-time access and $9/mo monthly access with cancel anytime flexibility."
 	],
 	"tip": "Reload the macro file to apply a changed definition.",
 	"thanks": "Hi, I am Michael, a solo developer in Poland. Shared TeX Preamble is one of over 100 small plugins that I make. Thank you for using it in your math notes.",

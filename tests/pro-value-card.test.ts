@@ -3,11 +3,14 @@ import { Setting } from 'obsidian';
 import { App } from 'obsidian-test-mocks/obsidian';
 import {
 	PRO_BRAT_CTA_TEXT,
+	PRO_MONTHLY_CHECKOUT_URL,
 	PRO_SPONSOR_CHECKOUT_URL,
 	PRO_VALUE_ACTIVATE_NOTE,
 	PRO_VALUE_COMPARE_CTA_TEXT,
 	PRO_VALUE_CTA_TEXT,
 	PRO_VALUE_HEADLINE,
+	PRO_VALUE_MONTHLY_CTA_TEXT,
+	renderProValueCard,
 } from '../src/license/github-obsidian';
 import SharedTexPreamblePlugin from '../src/main';
 import { SharedTexPreambleSettingTab } from '../src/settings';
@@ -44,7 +47,15 @@ describe('ProValueCard and Rank 14 Pro upgrades', () => {
 		const primary = setting.settingEl.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-cta-primary');
 		expect(primary?.getAttribute('href')).toBe(PRO_SPONSOR_CHECKOUT_URL);
 		expect(primary?.getAttribute('href')).toContain('tier_id=690565');
+		expect(primary?.getAttribute('href')).toContain('frequency=one-time');
+		expect(primary?.getAttribute('aria-label')).toContain('$29');
 		expect(primary?.textContent).toBe(PRO_VALUE_CTA_TEXT);
+		const monthly = setting.settingEl.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-cta-monthly');
+		expect(monthly?.getAttribute('href')).toBe(PRO_MONTHLY_CHECKOUT_URL);
+		expect(monthly?.getAttribute('href')).toContain('tier_id=690564');
+		expect(monthly?.getAttribute('href')).toContain('frequency=recurring');
+		expect(monthly?.getAttribute('aria-label')).toContain('$9');
+		expect(monthly?.textContent).toBe(PRO_VALUE_MONTHLY_CTA_TEXT);
 		const link = setting.settingEl.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-cta');
 		expect(link?.getAttribute('href')).toBe('https://notemods.com/pro/go?p=shared-tex-preamble&s=settings');
 		expect(link?.textContent).toBe(PRO_VALUE_COMPARE_CTA_TEXT);
@@ -55,6 +66,22 @@ describe('ProValueCard and Rank 14 Pro upgrades', () => {
 
 		plugin.pro = fakePro(true) as never;
 		expect(row.visible()).toBe(false);
+	});
+
+	it('renders both lifetime ($29) and monthly ($9/mo) direct GitHub Sponsors CTAs with aria-labels in renderProValueCard', () => {
+		const container = document.createElement('div');
+		const card = renderProValueCard(container, { pluginId: 'shared-tex-preamble' });
+		const primary = card.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-cta-primary');
+		expect(primary?.getAttribute('href')).toBe(PRO_SPONSOR_CHECKOUT_URL);
+		expect(primary?.getAttribute('href')).toContain('tier_id=690565');
+		expect(primary?.getAttribute('aria-label')).toBeTruthy();
+		expect(primary?.getAttribute('aria-label')).toContain('$29');
+		const monthly = card.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-cta-monthly');
+		expect(monthly?.getAttribute('href')).toBe(PRO_MONTHLY_CHECKOUT_URL);
+		expect(monthly?.getAttribute('href')).toContain('tier_id=690564');
+		expect(monthly?.getAttribute('aria-label')).toBeTruthy();
+		expect(monthly?.getAttribute('aria-label')).toContain('$9');
+		expect(monthly?.textContent).toContain('$9/mo');
 	});
 
 	it('gates previewActiveErrors when free and opens preview when Pro', async () => {
